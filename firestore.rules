@@ -1,0 +1,391 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Pillar 0: Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Reusable Global Primitives
+    function incoming() { return request.resource.data; }
+    function existing() { return resource.data; }
+    function isSignedIn() { return request.auth != null; }
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+    function isValidHttpsUrl(url) {
+      return url is string && url.size() >= 10 && url.size() <= 1000 && url.matches('^https://.+');
+    }
+    function isValidOptionalHttpsUrl(data, field) {
+      return !(field in data) || data[field] == '' || isValidHttpsUrl(data[field]);
+    }
+    function isValidOptionalString(data, field, maxLen) {
+      return !(field in data) || (data[field] is string && data[field].size() <= maxLen);
+    }
+    function isValidOptionalBool(data, field) {
+      return !(field in data) || (data[field] is bool);
+    }
+    function isValidDateStr(d) {
+      return d is string && d.size() == 10 && d.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$');
+    }
+    function isValidCategory(c) {
+      return c in [
+        'violent_excessive_force',
+        'court_cases_legal',
+        'oui_dui_arrests',
+        'domestic_violence',
+        'other_policy_violations'
+      ];
+    }
+    function isValidTier(t) {
+      return t in [
+        'convicted_decertified',
+        'substantiated_settled',
+        'pending_indicted',
+        'verified_news_public'
+      ];
+    }
+    function isValidCaseStatus(s) {
+      return s in [
+        'Decertified / Revoked',
+        'Closed / Adjudicated',
+        'Civil Settlement',
+        'Pending Trial',
+        'Under Investigation'
+      ];
+    }
+    function isValidOrigin(o) {
+      return o in [
+        'official_public_records',
+        'accountability_databases',
+        'social_news_video'
+      ];
+    }
+    function isValidEmploymentStatus(e) {
+      return e in [
+        'Decertified',
+        'Terminated',
+        'Resigned Under Investigation',
+        'Suspended / Pending',
+        'Active Duty',
+        'Retired'
+      ];
+    }
+    function isValidIceDivision(d) {
+      return d in [
+        'ICE ERO',
+        'ICE HSI',
+        'DHS / Detention Contractor',
+        'ICE OPLA / Joint Task Force'
+      ];
+    }
+    function isValidIceMisconductCategory(c) {
+      return c in [
+        'detention_abuse_medical',
+        'excessive_force_raids',
+        'wrongful_detention_citizens',
+        'agent_criminal_misconduct',
+        'oversight_news_foia'
+      ];
+    }
+
+    // Entity Validation Blueprints (Anti-Update-Gap)
+    function isValidLinkedDevice(data, userId) {
+      return data.keys().hasAll(['ownerId', 'deviceName', 'platform', 'createdAt', 'lastSyncedAt'])
+        && data.keys().hasOnly(['ownerId', 'deviceName', 'platform', 'createdAt', 'lastSyncedAt'])
+        && data.ownerId == userId
+        && isValidId(data.ownerId)
+        && data.deviceName is string && data.deviceName.size() >= 1 && data.deviceName.size() <= 120
+        && data.platform in ['web', 'ios', 'android', 'mobile_pwa']
+        && data.createdAt is timestamp
+        && data.lastSyncedAt is timestamp;
+    }
+
+    function isValidSyncedDossier(data, userId) {
+      return data.keys().hasAll([
+          'ownerId', 'fullName', 'badgeNumber', 'department', 'city', 'state', 'zip',
+          'lat', 'lng', 'employmentStatus', 'destination', 'incidentDate', 'incidentCategory',
+          'incidentTitle', 'incidentSummary', 'caseStatus', 'verificationTier',
+          'sourceTitle', 'sourceUrl', 'sourceOrigin', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'fullName', 'badgeNumber', 'department', 'city', 'state', 'zip',
+          'lat', 'lng', 'employmentStatus', 'destination', 'incidentDate', 'incidentCategory',
+          'incidentTitle', 'incidentSummary', 'docketNumber', 'caseStatus', 'verificationTier',
+          'dvChargeDetail', 'lautenbergFlag', 'sourceTitle', 'sourceUrl', 'sourceOrigin',
+          'createdAt', 'updatedAt'
+        ])
+        && data.ownerId == userId
+        && isValidId(data.ownerId)
+        && data.fullName is string && data.fullName.size() >= 2 && data.fullName.size() <= 140
+        && data.badgeNumber is string && data.badgeNumber.size() >= 1 && data.badgeNumber.size() <= 40
+        && data.department is string && data.department.size() >= 2 && data.department.size() <= 180
+        && data.city is string && data.city.size() >= 1 && data.city.size() <= 100
+        && data.state is string && data.state.size() == 2 && data.state.matches('^[A-Z]{2}$')
+        && data.zip is string && data.zip.size() == 5 && data.zip.matches('^[0-9]{5}$')
+        && data.lat is number && data.lat >= -90 && data.lat <= 90
+        && data.lng is number && data.lng >= -180 && data.lng <= 180
+        && isValidEmploymentStatus(data.employmentStatus)
+        && data.destination in ['local_ledger', 'community_queue']
+        && isValidDateStr(data.incidentDate)
+        && isValidCategory(data.incidentCategory)
+        && data.incidentTitle is string && data.incidentTitle.size() >= 3 && data.incidentTitle.size() <= 220
+        && data.incidentSummary is string && data.incidentSummary.size() >= 10 && data.incidentSummary.size() <= 2000
+        && isValidOptionalString(data, 'docketNumber', 80)
+        && isValidCaseStatus(data.caseStatus)
+        && isValidTier(data.verificationTier)
+        && isValidOptionalString(data, 'dvChargeDetail', 200)
+        && isValidOptionalBool(data, 'lautenbergFlag')
+        && data.sourceTitle is string && data.sourceTitle.size() >= 2 && data.sourceTitle.size() <= 220
+        && isValidHttpsUrl(data.sourceUrl)
+        && isValidOrigin(data.sourceOrigin)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSyncedIncident(data, userId) {
+      return data.keys().hasAll([
+          'ownerId', 'officerId', 'date', 'category', 'title', 'summary',
+          'caseStatus', 'verificationTier', 'sourceTitle', 'sourceUrl', 'sourceOrigin', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'officerId', 'date', 'category', 'title', 'summary', 'docketNumber',
+          'caseStatus', 'verificationTier', 'dvChargeDetail', 'lautenbergFlag',
+          'sourceTitle', 'sourceUrl', 'sourceOrigin', 'createdAt'
+        ])
+        && data.ownerId == userId
+        && isValidId(data.ownerId)
+        && isValidId(data.officerId)
+        && isValidDateStr(data.date)
+        && isValidCategory(data.category)
+        && data.title is string && data.title.size() >= 3 && data.title.size() <= 220
+        && data.summary is string && data.summary.size() >= 10 && data.summary.size() <= 2000
+        && isValidOptionalString(data, 'docketNumber', 80)
+        && isValidCaseStatus(data.caseStatus)
+        && isValidTier(data.verificationTier)
+        && isValidOptionalString(data, 'dvChargeDetail', 200)
+        && isValidOptionalBool(data, 'lautenbergFlag')
+        && data.sourceTitle is string && data.sourceTitle.size() >= 2 && data.sourceTitle.size() <= 220
+        && isValidHttpsUrl(data.sourceUrl)
+        && isValidOrigin(data.sourceOrigin)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidSyncedSourceLink(data, userId) {
+      return data.keys().hasAll([
+          'ownerId', 'officerId', 'incidentId', 'title', 'url', 'origin', 'datePublished', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'officerId', 'incidentId', 'title', 'url', 'origin', 'datePublished', 'createdAt'
+        ])
+        && data.ownerId == userId
+        && isValidId(data.ownerId)
+        && isValidId(data.officerId)
+        && isValidId(data.incidentId)
+        && data.title is string && data.title.size() >= 2 && data.title.size() <= 220
+        && isValidHttpsUrl(data.url)
+        && isValidOrigin(data.origin)
+        && isValidDateStr(data.datePublished)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidSyncedIceReport(data, userId) {
+      return data.keys().hasAll([
+          'ownerId', 'type', 'city', 'state', 'zip', 'lat', 'lng', 'summary', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'type', 'city', 'state', 'zip', 'lat', 'lng', 'summary', 'sourceUrl', 'createdAt'
+        ])
+        && data.ownerId == userId
+        && isValidId(data.ownerId)
+        && data.type in ['Raid', 'Checkpoint', 'Sighting', 'Transport']
+        && data.city is string && data.city.size() >= 1 && data.city.size() <= 100
+        && data.state is string && data.state.size() == 2 && data.state.matches('^[A-Z]{2}$')
+        && data.zip is string && data.zip.size() == 5 && data.zip.matches('^[0-9]{5}$')
+        && data.lat is number && data.lat >= -90 && data.lat <= 90
+        && data.lng is number && data.lng >= -180 && data.lng <= 180
+        && data.summary is string && data.summary.size() >= 10 && data.summary.size() <= 1500
+        && isValidOptionalHttpsUrl(data, 'sourceUrl')
+        && data.createdAt is timestamp;
+    }
+
+    function isValidSyncedIceVote(data, userId, reportId) {
+      return data.keys().hasAll(['ownerId', 'reportId', 'vote', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'reportId', 'vote', 'createdAt', 'updatedAt'])
+        && data.ownerId == userId
+        && isValidId(data.ownerId)
+        && data.reportId == reportId
+        && isValidId(data.reportId)
+        && data.vote in ['corroborate', 'dispute']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSyncedIceMisconduct(data, userId) {
+      return data.keys().hasAll([
+          'ownerId', 'title', 'division', 'facilityOrUnit', 'city', 'state', 'zip',
+          'lat', 'lng', 'date', 'category', 'verificationTier', 'caseStatus',
+          'summary', 'sourceTitle', 'sourceUrl', 'sourceOrigin', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'title', 'division', 'facilityOrUnit', 'city', 'state', 'zip',
+          'lat', 'lng', 'date', 'category', 'verificationTier', 'caseStatus',
+          'docketOrReportNumber', 'summary', 'sourceTitle', 'sourceUrl', 'sourceOrigin', 'createdAt'
+        ])
+        && data.ownerId == userId
+        && isValidId(data.ownerId)
+        && data.title is string && data.title.size() >= 4 && data.title.size() <= 220
+        && isValidIceDivision(data.division)
+        && data.facilityOrUnit is string && data.facilityOrUnit.size() >= 2 && data.facilityOrUnit.size() <= 180
+        && data.city is string && data.city.size() >= 1 && data.city.size() <= 100
+        && data.state is string && data.state.size() == 2 && data.state.matches('^[A-Z]{2}$')
+        && data.zip is string && data.zip.size() == 5 && data.zip.matches('^[0-9]{5}$')
+        && data.lat is number && data.lat >= -90 && data.lat <= 90
+        && data.lng is number && data.lng >= -180 && data.lng <= 180
+        && isValidDateStr(data.date)
+        && isValidIceMisconductCategory(data.category)
+        && isValidTier(data.verificationTier)
+        && isValidCaseStatus(data.caseStatus)
+        && isValidOptionalString(data, 'docketOrReportNumber', 80)
+        && data.summary is string && data.summary.size() >= 15 && data.summary.size() <= 2000
+        && data.sourceTitle is string && data.sourceTitle.size() >= 2 && data.sourceTitle.size() <= 220
+        && isValidHttpsUrl(data.sourceUrl)
+        && isValidOrigin(data.sourceOrigin)
+        && data.createdAt is timestamp;
+    }
+
+    // 1. Linked Devices Collection
+    match /users/{userId}/devices/{deviceId} {
+      allow get: if isOwner(userId) && isValidId(userId) && isValidId(deviceId);
+      allow list: if isOwner(userId) && existing().ownerId == request.auth.uid;
+      allow create: if isVerifiedUser()
+        && isOwner(userId)
+        && isValidId(userId)
+        && isValidId(deviceId)
+        && isValidLinkedDevice(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().lastSyncedAt == request.time;
+      allow update: if isVerifiedUser()
+        && isOwner(userId)
+        && isValidId(userId)
+        && isValidId(deviceId)
+        && isValidLinkedDevice(incoming(), userId)
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().lastSyncedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['deviceName', 'lastSyncedAt']);
+      allow delete: if isVerifiedUser() && isOwner(userId) && isValidId(userId) && isValidId(deviceId);
+    }
+
+    // 2. Synced Officer Dossiers Collection
+    match /users/{userId}/dossiers/{dossierId} {
+      allow get: if isOwner(userId) && isValidId(userId) && isValidId(dossierId);
+      allow list: if isOwner(userId) && existing().ownerId == request.auth.uid;
+      allow create: if isVerifiedUser()
+        && isOwner(userId)
+        && isValidId(userId)
+        && isValidId(dossierId)
+        && isValidSyncedDossier(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser()
+        && isOwner(userId)
+        && isValidId(userId)
+        && isValidId(dossierId)
+        && isValidSyncedDossier(incoming(), userId)
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          // Action: Promote from Community Review Queue to Local Ledger (terminal promotion)
+          existing().destination == 'community_queue'
+          && incoming().destination == 'local_ledger'
+          && incoming().diff(existing()).affectedKeys().hasOnly(['destination', 'updatedAt'])
+        );
+      allow delete: if isVerifiedUser() && isOwner(userId) && isValidId(userId) && isValidId(dossierId);
+    }
+
+    // 3. Synced Appended Incidents Collection
+    match /users/{userId}/appendedIncidents/{incidentDocId} {
+      allow get: if isOwner(userId) && isValidId(userId) && isValidId(incidentDocId);
+      allow list: if isOwner(userId) && existing().ownerId == request.auth.uid;
+      allow create: if isVerifiedUser()
+        && isOwner(userId)
+        && isValidId(userId)
+        && isValidId(incidentDocId)
+        && isValidSyncedIncident(incoming(), userId)
+        && incoming().createdAt == request.time;
+      allow delete: if isVerifiedUser() && isOwner(userId) && isValidId(userId) && isValidId(incidentDocId);
+    }
+
+    // 4. Synced Appended Source Links Collection
+    match /users/{userId}/appendedLinks/{linkDocId} {
+      allow get: if isOwner(userId) && isValidId(userId) && isValidId(linkDocId);
+      allow list: if isOwner(userId) && existing().ownerId == request.auth.uid;
+      allow create: if isVerifiedUser()
+        && isOwner(userId)
+        && isValidId(userId)
+        && isValidId(linkDocId)
+        && isValidSyncedSourceLink(incoming(), userId)
+        && incoming().createdAt == request.time;
+      allow delete: if isVerifiedUser() && isOwner(userId) && isValidId(userId) && isValidId(linkDocId);
+    }
+
+    // 5. Synced ICE Activity Reports Collection
+    match /users/{userId}/iceReports/{reportId} {
+      allow get: if isOwner(userId) && isValidId(userId) && isValidId(reportId);
+      allow list: if isOwner(userId) && existing().ownerId == request.auth.uid;
+      allow create: if isVerifiedUser()
+        && isOwner(userId)
+        && isValidId(userId)
+        && isValidId(reportId)
+        && isValidSyncedIceReport(incoming(), userId)
+        && incoming().createdAt == request.time;
+      allow delete: if isVerifiedUser() && isOwner(userId) && isValidId(userId) && isValidId(reportId);
+    }
+
+    // 6. Synced ICE Activity Votes Collection
+    match /users/{userId}/iceVotes/{reportId} {
+      allow get: if isOwner(userId) && isValidId(userId) && isValidId(reportId);
+      allow list: if isOwner(userId) && existing().ownerId == request.auth.uid;
+      allow create: if isVerifiedUser()
+        && isOwner(userId)
+        && isValidId(userId)
+        && isValidId(reportId)
+        && isValidSyncedIceVote(incoming(), userId, reportId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser()
+        && isOwner(userId)
+        && isValidId(userId)
+        && isValidId(reportId)
+        && isValidSyncedIceVote(incoming(), userId, reportId)
+        && incoming().ownerId == existing().ownerId
+        && incoming().reportId == existing().reportId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['vote', 'updatedAt']);
+      allow delete: if isVerifiedUser() && isOwner(userId) && isValidId(userId) && isValidId(reportId);
+    }
+
+    // 7. Synced ICE Misconduct & Investigative News Reports Collection
+    match /users/{userId}/iceMisconduct/{recordId} {
+      allow get: if isOwner(userId) && isValidId(userId) && isValidId(recordId);
+      allow list: if isOwner(userId) && existing().ownerId == request.auth.uid;
+      allow create: if isVerifiedUser()
+        && isOwner(userId)
+        && isValidId(userId)
+        && isValidId(recordId)
+        && isValidSyncedIceMisconduct(incoming(), userId)
+        && incoming().createdAt == request.time;
+      allow delete: if isVerifiedUser() && isOwner(userId) && isValidId(userId) && isValidId(recordId);
+    }
+  }
+}

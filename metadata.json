@@ -1,0 +1,10 @@
+{
+  "name": "L.E.O reviewer",
+  "description": "Independent civic public-records research portal tracking law enforcement officer misconduct dossiers and ICE activity across all 50 U.S. states and Washington, D.C. with offline support.",
+  "requestFramePermissions": [
+    "geolocation"
+  ],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
