@@ -984,20 +984,68 @@ export default function App() {
 
         {/* Main Workspace Column */}
         <div className="flex-1 flex flex-col min-w-0">
-          {/* Compact Sticky Workspace Top Bar (<= 56px on mobile for 15% sticky cap) */}
-          <header className="sticky top-0 z-30 h-14 lg:h-16 border-b border-slate-200 dark:border-slate-800 bg-white/95 dark:bg-[#0E1525]/95 backdrop-blur-xs px-3 sm:px-6 flex items-center justify-between gap-3">
-            <div className="flex items-center gap-2.5 min-w-0">
-              <button
-                type="button"
-                onClick={() => {
-                  setActiveTab('directory');
-                  setSelectedOfficerId(null);
-                }}
-                className="lg:hidden font-display text-base font-bold tracking-tight text-slate-950 dark:text-white whitespace-nowrap shrink-0 cursor-pointer"
-              >
-                L.E.O reviewer
-              </button>
+          {/* Workspace Top Bar (non-sticky on mobile so sticky top tab bar stays ultra-compact) */}
+          <header className="relative lg:sticky lg:top-0 z-30 border-b border-slate-200 dark:border-slate-800 bg-white/95 dark:bg-[#0E1525]/95 backdrop-blur-xs">
+            <div className="h-14 lg:h-16 px-3 sm:px-6 flex items-center justify-between gap-2.5">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setActiveTab('directory');
+                    setSelectedOfficerId(null);
+                  }}
+                  className="lg:hidden font-display text-base font-bold tracking-tight text-slate-950 dark:text-white whitespace-nowrap shrink-0 cursor-pointer"
+                >
+                  L.E.O reviewer
+                </button>
 
+                <div className="hidden sm:block min-w-0">
+                  <LocationPicker
+                    location={location}
+                    onChange={handleLocationChange}
+                    onRequestGeolocation={() => requestGeolocation(false)}
+                    geoStatus={geoStatus}
+                    geoMessage={geoMessage}
+                    officers={activeOfficers}
+                  />
+                </div>
+              </div>
+
+              <div className="flex items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  onClick={toggleTheme}
+                  aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+                  title={theme === 'dark' ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
+                  className="min-h-[38px] sm:min-h-[40px] inline-flex items-center justify-center gap-1.5 rounded-md border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800/90 px-2.5 sm:px-3 py-2 text-xs font-medium text-slate-800 dark:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                >
+                  {theme === 'dark' ? (
+                    <>
+                      <Sun className="w-4 h-4 text-amber-300 shrink-0" />
+                      <span className="hidden md:inline">Light</span>
+                    </>
+                  ) : (
+                    <>
+                      <Moon className="w-4 h-4 text-slate-700 shrink-0" />
+                      <span className="hidden md:inline">Dark</span>
+                    </>
+                  )}
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => openSubmitModal({ tab: 'single', singleMode: 'new_officer' })}
+                  className="min-h-[38px] sm:min-h-[40px] inline-flex items-center gap-1.5 rounded-md bg-slate-900 dark:bg-slate-100 px-3 sm:px-3.5 py-2 text-xs font-semibold text-white dark:text-slate-950 hover:bg-slate-800 dark:hover:bg-white transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                >
+                  <Plus className="w-4 h-4" />
+                  <span className="hidden sm:inline">Submit Record / Link</span>
+                  <span className="sm:hidden">Submit</span>
+                </button>
+              </div>
+            </div>
+
+            {/* Dedicated Mobile Location Bar (prevents cramped/overlapping controls on narrow phones) */}
+            <div className="sm:hidden px-3 pb-2.5">
               <LocationPicker
                 location={location}
                 onChange={handleLocationChange}
@@ -1005,44 +1053,44 @@ export default function App() {
                 geoStatus={geoStatus}
                 geoMessage={geoMessage}
                 officers={activeOfficers}
+                fullWidth
               />
-            </div>
-
-            <div className="flex items-center gap-2 shrink-0">
-              <button
-                type="button"
-                onClick={toggleTheme}
-                aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
-                title={theme === 'dark' ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
-                className="min-h-[40px] inline-flex items-center justify-center gap-1.5 rounded-md border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800/90 px-2.5 sm:px-3 py-2 text-xs font-medium text-slate-800 dark:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-              >
-                {theme === 'dark' ? (
-                  <>
-                    <Sun className="w-4 h-4 text-amber-300 shrink-0" />
-                    <span className="hidden md:inline">Light</span>
-                  </>
-                ) : (
-                  <>
-                    <Moon className="w-4 h-4 text-slate-700 shrink-0" />
-                    <span className="hidden md:inline">Dark</span>
-                  </>
-                )}
-              </button>
-
-              <button
-                type="button"
-                onClick={() => openSubmitModal({ tab: 'single', singleMode: 'new_officer' })}
-                className="min-h-[40px] inline-flex items-center gap-1.5 rounded-md bg-slate-900 dark:bg-slate-100 px-3.5 py-2 text-xs font-semibold text-white dark:text-slate-950 hover:bg-slate-800 dark:hover:bg-white transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-              >
-                <Plus className="w-4 h-4" />
-                <span className="hidden sm:inline">Submit Record / Link</span>
-                <span className="sm:hidden">Submit</span>
-              </button>
             </div>
           </header>
 
-          {/* Main Scrollable Viewport */}
-          <main className="flex-1 px-4 sm:px-6 lg:px-8 py-6 pb-24 lg:pb-12 max-w-[1280px] w-full mx-auto">
+          {/* Mobile & Tablet Sticky Top Navigation Tabs (always clear of host badges like Netlify at bottom-right) */}
+          <nav
+            aria-label="Mobile navigation"
+            className="lg:hidden sticky top-0 z-20 bg-white/95 dark:bg-[#0E1525]/95 backdrop-blur-md border-b border-slate-200 dark:border-slate-800 grid grid-cols-5 items-stretch"
+          >
+            {navItems.slice(0, 5).map((item) => {
+              const Icon = item.icon;
+              const isActive = activeTab === item.id && !selectedOfficer;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => {
+                    setActiveTab(item.id);
+                    setSelectedOfficerId(null);
+                  }}
+                  className={`min-h-[50px] py-1.5 px-1 flex flex-col items-center justify-center gap-1 border-b-2 transition-colors cursor-pointer ${
+                    isActive
+                      ? 'border-slate-950 text-slate-950 dark:border-sky-400 dark:text-white font-semibold bg-slate-50/80 dark:bg-slate-800/40'
+                      : 'border-transparent text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
+                  }`}
+                >
+                  <Icon className="w-4 h-4 shrink-0" />
+                  <span className="text-[10px] leading-none tracking-tight whitespace-nowrap">
+                    {item.mobileLabel}
+                  </span>
+                </button>
+              );
+            })}
+          </nav>
+
+          {/* Main Scrollable Viewport (generous bottom clearance above host badges) */}
+          <main className="flex-1 px-4 sm:px-6 lg:px-8 py-6 pb-24 lg:pb-16 max-w-[1280px] w-full mx-auto">
             {selectedOfficer ? (
               <OfficerDossierView
                 officer={selectedOfficer}
@@ -1504,35 +1552,6 @@ export default function App() {
           </main>
         </div>
       </div>
-
-      {/* Mobile Fixed Bottom Navigation (5 thumb-zone tabs, h-14 = 56px) */}
-      <nav
-        aria-label="Mobile navigation"
-        className="lg:hidden fixed bottom-0 left-0 right-0 z-30 h-14 pb-safe bg-white/95 dark:bg-[#0E1525]/95 backdrop-blur-md border-t border-slate-200 dark:border-slate-800 grid grid-cols-5 items-center"
-      >
-        {navItems.slice(0, 5).map((item) => {
-          const Icon = item.icon;
-          const isActive = activeTab === item.id && !selectedOfficer;
-          return (
-            <button
-              key={item.id}
-              type="button"
-              onClick={() => {
-                setActiveTab(item.id);
-                setSelectedOfficerId(null);
-              }}
-              className={`min-h-[44px] h-full flex flex-col items-center justify-center gap-0.5 transition-colors cursor-pointer ${
-                isActive
-                  ? 'text-slate-950 dark:text-white font-semibold'
-                  : 'text-slate-500 dark:text-slate-400'
-              }`}
-            >
-              <Icon className="w-5 h-5" />
-              <span className="text-[10px] leading-none tracking-tight">{item.mobileLabel}</span>
-            </button>
-          );
-        })}
-      </nav>
 
       {/* Submission & Bulk Import Modal */}
       <SubmitRecordModal

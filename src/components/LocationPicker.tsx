@@ -11,6 +11,7 @@ interface LocationPickerProps {
   geoStatus: 'idle' | 'locating' | 'granted' | 'denied';
   geoMessage?: string;
   officers: OfficerDossier[];
+  fullWidth?: boolean;
 }
 
 export const LocationPicker: React.FC<LocationPickerProps> = ({
@@ -20,6 +21,7 @@ export const LocationPicker: React.FC<LocationPickerProps> = ({
   geoStatus,
   geoMessage,
   officers,
+  fullWidth = false,
 }) => {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
@@ -149,20 +151,24 @@ export const LocationPicker: React.FC<LocationPickerProps> = ({
   };
 
   return (
-    <div ref={containerRef} className="relative flex items-center gap-2">
+    <div ref={containerRef} className={`relative flex items-center gap-2 ${fullWidth ? 'w-full' : 'min-w-0'}`}>
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
-        className="min-h-[40px] max-w-[200px] sm:max-w-[300px] inline-flex items-center gap-2 rounded-md border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-1.5 text-sm font-medium text-slate-900 dark:text-slate-100 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+        className={`min-h-[40px] inline-flex items-center gap-2 rounded-md border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-1.5 text-sm font-medium text-slate-900 dark:text-slate-100 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors cursor-pointer ${
+          fullWidth ? 'flex-1 justify-between min-w-0' : 'max-w-[240px] md:max-w-[300px]'
+        }`}
         aria-expanded={open}
         aria-haspopup="listbox"
       >
-        {location.mode === 'national' ? (
-          <Globe className="w-4 h-4 shrink-0 text-slate-600 dark:text-slate-400" />
-        ) : (
-          <MapPin className="w-4 h-4 shrink-0 text-slate-800 dark:text-sky-400" />
-        )}
-        <span className="truncate">{location.label}</span>
+        <span className="flex items-center gap-2 min-w-0">
+          {location.mode === 'national' ? (
+            <Globe className="w-4 h-4 shrink-0 text-slate-600 dark:text-slate-400" />
+          ) : (
+            <MapPin className="w-4 h-4 shrink-0 text-slate-800 dark:text-sky-400" />
+          )}
+          <span className="truncate">{location.label}</span>
+        </span>
         <ChevronDown className="w-3.5 h-3.5 shrink-0 text-slate-500 dark:text-slate-400" />
       </button>
 
@@ -170,14 +176,20 @@ export const LocationPicker: React.FC<LocationPickerProps> = ({
         <button
           type="button"
           onClick={selectNational}
-          className="hidden sm:inline-flex min-h-[40px] items-center gap-1.5 rounded-md border border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-800/80 px-2.5 py-1.5 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-700 hover:text-slate-900 dark:hover:text-white transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+          className={`${
+            fullWidth ? 'inline-flex' : 'hidden sm:inline-flex'
+          } min-h-[40px] items-center gap-1.5 rounded-md border border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-800/80 px-2.5 py-1.5 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-700 hover:text-slate-900 dark:hover:text-white transition-colors whitespace-nowrap shrink-0 cursor-pointer`}
         >
           All 50 States
         </button>
       )}
 
       {open && (
-        <div className="fixed inset-x-3 top-28 sm:absolute sm:inset-x-auto sm:left-0 sm:top-full sm:mt-2 z-50 sm:w-[380px] rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-[#11192B] shadow-xl">
+        <div
+          className={`absolute top-full mt-1.5 z-50 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-[#11192B] shadow-xl ${
+            fullWidth ? 'left-0 right-0' : 'left-0 w-[340px] sm:w-[380px]'
+          }`}
+        >
           <div className="p-3 border-b border-slate-200 dark:border-slate-800">
             <form onSubmit={handleSubmitQuery} className="relative">
               <Search className="w-4 h-4 text-slate-400 dark:text-slate-500 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
